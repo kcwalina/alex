@@ -1,0 +1,25 @@
+# Alex is now load-bearing for two products. It stood at 0.1.0 with no CI, which is not a thing to
+# depend on twice — a parser regression here breaks every consumer's configuration at startup.
+name: build
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build
+        run: dotnet build Alex.slnx -c Release
+
+      - name: Test
+        run: dotnet test tests/Alex.Tests/Alex.Tests.csproj -c Release --no-build
