@@ -516,6 +516,17 @@ public class ModelTests
     }
 
     [Fact]
+    public void A_list_document_binds_to_a_list_and_still_offers_an_object_root()
+    {
+        // Root is never null so a consumer reading named settings can report a problem rather than
+        // crash; RootValue is how it says "this document is not an object at all".
+        AlexDocument document = Bind("- 'Ada'\n- 'Grace'\n");
+
+        Assert.Equal(2, Assert.IsType<AlexArray>(document.RootValue).Count);
+        Assert.Empty(document.Root);
+    }
+
+    [Fact]
     public void A_document_that_failed_to_parse_still_has_a_root()
     {
         // Binding never throws, so a consumer can report every problem at once rather than the first.

@@ -17,11 +17,13 @@ public sealed class AlexDocument
 {
     internal AlexDocument(
         Utf8SourceText source,
+        AlexValue rootValue,
         AlexObject root,
         IReadOnlyDictionary<string, AlexSchema> schemas,
         IReadOnlyList<AlexDiagnostic> diagnostics)
     {
         Source = source;
+        RootValue = rootValue;
         Root = root;
         Schemas = schemas;
         Diagnostics = diagnostics;
@@ -29,7 +31,17 @@ public sealed class AlexDocument
 
     public Utf8SourceText Source { get; }
 
-    /// <summary>The document's top-level object. Never null, even for a document that failed to bind.</summary>
+    /// <summary>
+    /// The document as bound, which is an object for most documents and a list for a document
+    /// written as one.
+    /// </summary>
+    public AlexValue RootValue { get; }
+
+    /// <summary>
+    /// The top-level object. Never null, even for a document that failed to bind or that is a list —
+    /// so a consumer reading named settings never has to null-check before it can report a problem.
+    /// Check <see cref="RootValue"/> when "this document is not an object" is itself worth saying.
+    /// </summary>
     public AlexObject Root { get; }
 
     /// <summary>Record schemas declared in the document, by name.</summary>
@@ -157,6 +169,7 @@ public sealed class AlexDocument
         }
 
         var last = patches[^1] ?? this;
-        return new AlexDocument(last.Source, new AlexObject(properties, Root.Span), schemas, diagnostics);
+        AlexObject merged = new(properties, Root.Span);
+        return new AlexDocument(last.Source, merged, merged, schemas, diagnostics);
     }
 }

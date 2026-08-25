@@ -44,7 +44,7 @@ sealed class AlexBinder
         var rootObject = root as AlexObject ?? new AlexObject(Array.Empty<AlexProperty>(), tree.Root.Span);
 
         binder.ResolveReferences(rootObject);
-        return new AlexDocument(tree.Source, rootObject, binder._schemas, binder._diagnostics);
+        return new AlexDocument(tree.Source, root, rootObject, binder._schemas, binder._diagnostics);
     }
 
     // ── values ───────────────────────────────────────────────────────────────────────────────────
@@ -135,8 +135,8 @@ sealed class AlexBinder
     {
         var bytes = Slice(syntax.Content);
         return new AlexString(bytes, Decode(bytes), BindInterpolations(syntax.Interpolations), syntax.Content, syntax.Span);
-
     }
+
     AlexText BindText(TextValueSyntax syntax)
     {
         var bytes = Slice(syntax.Span);
