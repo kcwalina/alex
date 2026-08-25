@@ -1,0 +1,18 @@
+# agent type
+model: text
+system-prompt: text
+tools: [text]
+reasoning: text = 'medium'
+max-turns: int = 20
+
+# result type
+content: text
+decision: text
+diagnostics: [text]
+
+# run interop 'agent.run': (
+    agent: agent
+    request: text
+    context: text = ''
+    feedback: [text] = []
+) => result

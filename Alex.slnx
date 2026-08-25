@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Alex/ViaMochi.Alex.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Alex.Tests/Alex.Tests.csproj" />
+  </Folder>
+</Solution>

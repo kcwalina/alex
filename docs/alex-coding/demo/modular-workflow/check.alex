@@ -1,0 +1,25 @@
+# command-check type
+command: text
+
+# result type
+passed: bool
+diagnostics: [text]
+
+# run(check: command-check) : result {
+    execution = host.execute check.command
+    passed = execution.exit-code == 0
+    diagnostics = if passed {
+        []
+    } else {
+        [execution.output]
+    }
+
+    (
+        result
+            passed = passed
+            diagnostics
+    )
+}
+
+# uses
+- './host.alex'

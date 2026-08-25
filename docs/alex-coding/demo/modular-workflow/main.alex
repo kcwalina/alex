@@ -1,0 +1,35 @@
+reviewer = @(
+    agent.agent
+        model = 'gpt-5.6'
+        reasoning = 'high'
+        system-prompt = reviewer-system-prompt
+        tools = reviewer-tools
+)
+
+quality-check = @check.command-check command = 'dotnet test'
+
+# reviewer-system-prompt
+You are the final quality reviewer. Do not modify files.
+
+Review the implementation against the original request. Inspect the changed files and test evidence. Approve only when the behavior is correct, the tests are meaningful, and no material issue remains. Return the decision `approved` only when everything passes; otherwise return actionable diagnostics.
+
+# reviewer-tools
+- 'read-files'
+- 'inspect-diff'
+- 'run-tests'
+
+# main(prompt: text) : agent.result {
+    (
+        review-workflow.workflow
+            request = prompt
+            implementer = implementer-agent.agent
+            reviewer
+            verify = quality-check
+    )
+}
+
+# uses
+- './agent.alex'
+- './check.alex'
+- './implementer-agent.alex'
+- './review-workflow.alex'

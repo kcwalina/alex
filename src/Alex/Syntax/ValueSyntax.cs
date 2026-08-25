@@ -1,0 +1,54 @@
+namespace ViaMochi.Alex.Syntax;
+
+public enum LiteralKind
+{
+    Null,
+    Boolean,
+    Integer,
+    Float,
+}
+
+public enum ArrayStyle
+{
+    Bracketed,
+    List,
+    AnonymousObjects,
+}
+
+public sealed record EmptyValueSyntax(TextSpan Span) : ValueSyntax(Span);
+
+public sealed record InvalidValueSyntax(TextSpan Span) : ValueSyntax(Span);
+
+public sealed record LiteralValueSyntax(LiteralKind Kind, TextSpan Span) : ValueSyntax(Span);
+
+public sealed record InterpolationSyntax(
+    IReadOnlyList<TextSpan> Path,
+    TextSpan Span) : SyntaxNode(Span);
+
+public sealed record StringValueSyntax(
+    TextSpan Content,
+    IReadOnlyList<InterpolationSyntax> Interpolations,
+    TextSpan Span) : ValueSyntax(Span);
+
+public sealed record TextValueSyntax(
+    IReadOnlyList<InterpolationSyntax> Interpolations,
+    IReadOnlyList<TextSpan> EscapedLeadingHashes,
+    TextSpan Span) : ValueSyntax(Span);
+
+public sealed record ReferenceValueSyntax(
+    IReadOnlyList<TextSpan> Path,
+    TextSpan Span) : ValueSyntax(Span);
+
+public sealed record ObjectValueSyntax(
+    IReadOnlyList<ObjectMemberSyntax> Members,
+    TextSpan Span) : ValueSyntax(Span);
+
+public sealed record ArrayElementSyntax(
+    TypeSyntax? Type,
+    ValueSyntax Value,
+    TextSpan Span) : SyntaxNode(Span);
+
+public sealed record ArrayValueSyntax(
+    ArrayStyle Style,
+    IReadOnlyList<ArrayElementSyntax> Elements,
+    TextSpan Span) : ValueSyntax(Span);

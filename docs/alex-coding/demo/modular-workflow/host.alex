@@ -1,0 +1,5 @@
+# process-result type
+exit-code: int
+output: text
+
+# execute interop 'system.process.execute': (command: text) => process-result

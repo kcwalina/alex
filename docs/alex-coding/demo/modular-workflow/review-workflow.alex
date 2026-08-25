@@ -1,0 +1,43 @@
+# accepted(review: agent.result, verification: check.result) {
+    review.decision == 'approved' && verification.passed
+}
+
+# workflow(
+    request: text
+    implementer: agent.agent
+    reviewer: agent.agent
+    verify: check.command-check
+    max-rounds: int = 3
+) : agent.result {
+    for round in 1..max-rounds {
+        change = (
+            agent.run
+                agent = implementer
+                request
+                feedback
+        )
+
+        review = (
+            agent.run
+                agent = reviewer
+                request
+                context = change.content
+        )
+
+        verification = check.run verify
+
+        if accepted review verification {
+            return change
+        }
+
+        feedback +=
+            review.diagnostics +
+            verification.diagnostics
+    }
+
+    fail 'implementation did not pass review within {max-rounds} rounds'
+}
+
+# uses
+- './agent.alex'
+- './check.alex'
