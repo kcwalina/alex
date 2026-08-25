@@ -135,18 +135,52 @@ sealed class AlexBinder
     {
         var bytes = Slice(syntax.Content);
         return new AlexString(bytes, Decode(bytes), BindInterpolations(syntax.Interpolations), syntax.Content, syntax.Span);
-    }
 
+    }
     AlexText BindText(TextValueSyntax syntax)
     {
         var bytes = Slice(syntax.Span);
-        var value = Decode(bytes);
+        return new AlexText(
+            bytes, DecodeBody(Decode(bytes)), BindInterpolations(syntax.Interpolations), syntax.Span);
+    }
 
-        // An escaped leading hash is written '\##' so the body can contain a heading. The escape is
-        // authoring syntax, not content — the reader should see '##'.
-        if (syntax.EscapedLeadingHashes.Count > 0) value = value.Replace("\\#", "#", StringComparison.Ordinal);
+    /// <summary>
+    /// A prose body as its author meant it read: line endings normalized, whole-line comments gone,
+    /// and escaped leading hashes undone.
+    /// </summary>
+    /// <remarks>
+    /// <para>The parser leaves all three in the span, so every consumer would otherwise do this for
+    /// itself — the first one did, in a 30-line private helper, and got a different answer for a
+    /// quoted string than for a body. These are properties of the language, so they belong here.</para>
+    ///
+    /// <para>Line endings normalize to <c>\n</c> rather than the platform's, so the same document
+    /// binds to the same text on every machine. A consumer that wants CRLF converts on the way out.</para>
+    /// </remarks>
+    static string DecodeBody(string raw)
+    {
+        var text = raw.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
+        var lines = text.Split('\n');
+        var result = new StringBuilder(text.Length);
 
-        return new AlexText(bytes, value, BindInterpolations(syntax.Interpolations), syntax.Span);
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var line = lines[i];
+            var first = 0;
+            while (first < line.Length && (line[first] == ' ' || line[first] == '\t')) first++;
+
+            // A line that is nothing but a comment is not part of the text. A '//' after content is,
+            // because prose contains URLs.
+            if (line.AsSpan(first).StartsWith("//", StringComparison.Ordinal)) continue;
+
+            // '\#' at the start of a line escapes a hash that would otherwise open a scope.
+            if (first + 1 < line.Length && line[first] == '\\' && line[first + 1] == '#')
+                line = line.Remove(first, 1);
+
+            result.Append(line);
+            if (i < lines.Length - 1) result.Append('\n');
+        }
+
+        return result.ToString();
     }
 
     AlexReference BindReference(ReferenceValueSyntax syntax)

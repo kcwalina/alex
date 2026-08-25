@@ -105,88 +105,122 @@ public abstract class AlexTextual : AlexValue
 
     public IReadOnlyList<AlexInterpolation> Interpolations { get; }
 
+
     /// <summary>
     /// The text with every <c>{name}</c> replaced by what <paramref name="resolve"/> answers.
     /// </summary>
     /// <remarks>
-    /// A placeholder alone on its line that resolves to nothing takes the line with it, so an unused
-    /// fragment leaves no blank gap in an assembled prompt. A placeholder the resolver does not know
-    /// is left exactly as written rather than blanked — the author most likely meant literal braces,
-    /// and silently deleting their text would be the worse guess.
+    /// <para>Scans <see cref="Value"/> rather than replaying <see cref="Interpolations"/> by offset,
+    /// because <see cref="Value"/> is not the source verbatim — comment lines are gone and escapes are
+    /// undone, so a source offset does not index it. Scanning is also what makes <c>{{</c> and
+    /// <c>}}</c> readable as literal braces.</para>
+    ///
+    /// <para>Two behaviours worth knowing about:</para>
+    /// <list type="bullet">
+    /// <item>A placeholder <b>alone on its line</b> that resolves to nothing takes the whole line with
+    /// it, so an unused fragment leaves no blank gap in the middle of an assembled prompt.</item>
+    /// <item>A name the resolver does not know is left <b>exactly as written</b>. The author most
+    /// likely meant literal text, and silently deleting it would be the worse guess.</item>
+    /// </list>
     /// </remarks>
     public string Render(Func<string, string?> resolve)
     {
         ArgumentNullException.ThrowIfNull(resolve);
-        if (Interpolations.Count == 0) return Value;
+        if (Value.Length == 0) return Value;
 
-        var builder = new StringBuilder(Value.Length);
-        var start = ContentSpan.Start;
-        var consumed = 0;
+        var result = new StringBuilder(Value.Length + 256);
+        var literalStart = 0;
 
-        for (var i = 0; i < Interpolations.Count; i++)
+        for (var i = 0; i < Value.Length; i++)
         {
-            var slot = Interpolations[i];
-            var offset = slot.Span.Start - start;
-            if (offset < consumed || offset > Value.Length) continue;
-
-            builder.Append(Value, consumed, offset - consumed);
-
-            var replacement = resolve(slot.Name);
-            if (replacement is null)
+            if (Value[i] == '}' && i + 1 < Value.Length && Value[i + 1] == '}')
             {
-                // Unknown name: leave the source text untouched.
-                builder.Append(Value, offset, Math.Min(slot.Span.Length, Value.Length - offset));
-            }
-            else if (replacement.Length == 0 && StandsAlone(Value, offset, slot.Span.Length))
-            {
-                TrimLine(builder, Value, offset, slot.Span.Length, ref consumed);
+                result.Append(Value, literalStart, i - literalStart).Append('}');
+                literalStart = ++i + 1;
                 continue;
             }
-            else
+
+            if (Value[i] != '{') continue;
+
+            if (i + 1 < Value.Length && Value[i + 1] == '{')
             {
-                builder.Append(replacement);
+                result.Append(Value, literalStart, i - literalStart).Append('{');
+                literalStart = ++i + 1;
+                continue;
             }
 
-            consumed = offset + slot.Span.Length;
+            var close = Value.IndexOf('}', i + 1);
+            if (close <= i + 1 || !IsPath(Value.AsSpan(i + 1, close - i - 1))) continue;
+
+            var name = Value.Substring(i + 1, close - i - 1);
+            var replacement = resolve(name);
+
+            if (replacement is null)
+            {
+                // Unknown name: leave the braces and the text between them exactly as written.
+                i = close;
+                continue;
+            }
+
+            var lineStart = i == 0 ? 0 : Value.LastIndexOf('\n', i - 1) + 1;
+            var nextBreak = Value.IndexOf('\n', close + 1);
+            var lineEnd = nextBreak < 0 ? Value.Length : nextBreak;
+            var alone = IsBlank(Value.AsSpan(lineStart, i - lineStart))
+                && IsBlank(Value.AsSpan(close + 1, lineEnd - close - 1));
+
+            if (alone && replacement.Length == 0)
+            {
+                result.Append(Value, literalStart, lineStart - literalStart);
+                i = nextBreak < 0 ? Value.Length - 1 : nextBreak;
+                literalStart = nextBreak < 0 ? Value.Length : nextBreak + 1;
+                continue;
+            }
+
+            result.Append(Value, literalStart, i - literalStart).Append(replacement);
+
+            // A standalone fragment that already ends in a newline supplies the line break itself;
+            // keeping the original one too would double-space the assembled text.
+            if (alone && replacement.EndsWith('\n') && nextBreak >= 0)
+            {
+                i = nextBreak;
+                literalStart = nextBreak + 1;
+                continue;
+            }
+
+            i = close;
+            literalStart = close + 1;
         }
 
-        if (consumed < Value.Length) builder.Append(Value, consumed, Value.Length - consumed);
-        return builder.ToString();
+        result.Append(Value, literalStart, Value.Length - literalStart);
+        return result.ToString();
     }
 
-    /// <summary>Whether the placeholder is the only thing on its line.</summary>
-    static bool StandsAlone(string text, int offset, int length)
+    static bool IsBlank(ReadOnlySpan<char> text)
     {
-        for (var i = offset - 1; i >= 0; i--)
-        {
-            if (text[i] == '\n') break;
+        for (var i = 0; i < text.Length; i++)
             if (!char.IsWhiteSpace(text[i])) return false;
-        }
-
-        for (var i = offset + length; i < text.Length; i++)
-        {
-            if (text[i] == '\n') break;
-            if (!char.IsWhiteSpace(text[i])) return false;
-        }
-
         return true;
     }
 
-    /// <summary>Drop the placeholder's whole line, including the newline that ends it.</summary>
-    static void TrimLine(StringBuilder builder, string text, int offset, int length, ref int consumed)
+    /// <summary>Whether the braces hold a dotted name and not, say, a JSON example in a prompt.</summary>
+    static bool IsPath(ReadOnlySpan<char> path)
     {
-        var lineStart = offset;
-        while (lineStart > 0 && text[lineStart - 1] != '\n') lineStart--;
+        var atStart = true;
+        for (var i = 0; i < path.Length; i++)
+        {
+            var c = path[i];
+            if (atStart)
+            {
+                if (c != '_' && !char.IsAsciiLetter(c)) return false;
+                atStart = false;
+                continue;
+            }
 
-        // Remove whatever indentation already went into the builder for this line.
-        var indent = offset - lineStart;
-        if (indent > 0 && builder.Length >= indent) builder.Length -= indent;
+            if (c == '.') { atStart = true; continue; }
+            if (c != '-' && c != '_' && !char.IsAsciiLetterOrDigit(c)) return false;
+        }
 
-        var lineEnd = offset + length;
-        while (lineEnd < text.Length && text[lineEnd] != '\n') lineEnd++;
-        if (lineEnd < text.Length) lineEnd++;   // take the newline too
-
-        consumed = lineEnd;
+        return !atStart && path.Length > 0;
     }
 }
 

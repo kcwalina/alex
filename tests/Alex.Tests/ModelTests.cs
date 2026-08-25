@@ -378,6 +378,55 @@ public class ModelTests
         Assert.StartsWith("## a heading", summary.Value.TrimStart());
     }
 
+    [Fact]
+    public void A_whole_line_comment_is_not_part_of_a_prose_body()
+    {
+        AlexDocument document = Bind("# summary\nkeep this\n  // but not this\nand this\n");
+
+        AlexText summary = Assert.IsType<AlexText>(document.Root.Value("summary"));
+        Assert.DoesNotContain("but not this", summary.Value);
+        Assert.Contains("keep this", summary.Value);
+        Assert.Contains("and this", summary.Value);
+    }
+
+    [Fact]
+    public void A_double_slash_after_content_stays_because_prose_contains_urls()
+    {
+        AlexDocument document = Bind("# summary\nSee https://example.com/docs for details.\n");
+
+        AlexText summary = Assert.IsType<AlexText>(document.Root.Value("summary"));
+        Assert.Contains("https://example.com/docs", summary.Value);
+    }
+
+    [Fact]
+    public void Line_endings_normalize_so_a_document_binds_the_same_on_every_machine()
+    {
+        AlexDocument document = Bind("# summary\r\nfirst\r\nsecond\r\n");
+
+        AlexText summary = Assert.IsType<AlexText>(document.Root.Value("summary"));
+        Assert.DoesNotContain('\r', summary.Value);
+        Assert.Contains("first\nsecond", summary.Value);
+    }
+
+    [Fact]
+    public void Doubled_braces_read_as_literal_braces()
+    {
+        AlexDocument document = Bind("# summary\nUse {{name}} to interpolate.\n");
+
+        AlexText summary = Assert.IsType<AlexText>(document.Root.Value("summary"));
+        Assert.Equal("Use {name} to interpolate.", summary.Render(_ => "replaced").Trim());
+    }
+
+    [Fact]
+    public void Braces_holding_something_that_is_not_a_name_are_left_alone()
+    {
+        // A prompt that shows a JSON example must survive rendering unchanged.
+        AlexDocument document = Bind("# summary\nAnswer with { \"ok\": true }.\n");
+
+        AlexText summary = Assert.IsType<AlexText>(document.Root.Value("summary"));
+        Assert.Contains("{ \"ok\": true }", summary.Render(_ => "replaced"));
+    }
+
     // ── patching ─────────────────────────────────────────────────────────────────────────────────
 
     [Fact]
