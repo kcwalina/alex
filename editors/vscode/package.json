@@ -1,0 +1,46 @@
+{
+  "name": "alex-language",
+  "displayName": "Alex Language",
+  "description": "Syntax highlighting and editor support for the Alex data-modeling language.",
+  "version": "0.1.4",
+  "publisher": "via-mochi",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kcwalina/alex.git",
+    "directory": "editors/vscode"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "keywords": [
+    "alex",
+    "language",
+    "syntax highlighting"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "alex",
+        "aliases": [
+          "Alex",
+          "alex"
+        ],
+        "extensions": [
+          ".alex"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "alex",
+        "scopeName": "source.alex",
+        "path": "./syntaxes/alex.tmLanguage.json"
+      }
+    ]
+  }
+}
