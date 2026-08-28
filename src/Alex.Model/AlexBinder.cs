@@ -58,6 +58,8 @@ sealed class AlexBinder
             case StringValueSyntax str: return BindString(str);
             case TextValueSyntax text: return BindText(text);
             case ReferenceValueSyntax reference: return BindReference(reference);
+            case IdentifierValueSyntax identifier: return BindIdentifier(identifier);
+            case ApplicationValueSyntax application: return BindApplication(application);
             case LiteralValueSyntax literal: return BindLiteral(literal);
             case EmptyValueSyntax empty: return new AlexArray(Array.Empty<AlexValue>(), empty.Span);
             default: return new AlexInvalid(syntax.Span);
@@ -191,6 +193,24 @@ sealed class AlexBinder
         var reference = new AlexReference(path, target: null, syntax.Span);
         _references.Add(new PendingReference(reference, syntax.Span));
         return reference;
+    }
+
+    AlexIdentifier BindIdentifier(IdentifierValueSyntax syntax)
+    {
+        var path = new string[syntax.Path.Count];
+        for (var i = 0; i < syntax.Path.Count; i++) path[i] = Text(syntax.Path[i]);
+        return new AlexIdentifier(path, syntax.Span);
+    }
+
+    AlexApplication BindApplication(ApplicationValueSyntax syntax)
+    {
+        var name = syntax.Argument.Name is { } nameSpan ? Text(nameSpan) : null;
+        var argument = new AlexApplicationArgument(
+            name,
+            BindValue(syntax.Argument.Value),
+            syntax.Argument.Name ?? new TextSpan(syntax.Argument.Span.Start, 0),
+            syntax.Argument.Span);
+        return new AlexApplication(BindValue(syntax.Function), argument, syntax.Span);
     }
 
     AlexValue BindLiteral(LiteralValueSyntax syntax)
@@ -485,6 +505,8 @@ sealed class AlexBinder
         AlexArray => "a list",
         AlexObject => "an object",
         AlexReference reference => $"a reference to '{reference.Name}'",
+        AlexIdentifier identifier => $"an identifier named '{identifier.Name}'",
+        AlexApplication => "an application",
         AlexSchema => "a schema",
         _ => "unreadable",
     };

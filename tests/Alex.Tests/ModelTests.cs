@@ -59,6 +59,26 @@ public class ModelTests
     }
 
     [Fact]
+    public void Applications_are_materialized_without_domain_interpretation()
+    {
+        AlexDocument document = Bind("""
+            # permissions
+            - add path = './tests' access = 'write' decision = 'deny'
+            """);
+
+        Assert.False(document.HasErrors);
+        AlexArray permissions = Assert.IsType<AlexArray>(document.Root.Value("permissions"));
+        AlexApplication decision = Assert.IsType<AlexApplication>(permissions[0]);
+        Assert.Equal("decision", decision.Argument.Name);
+        Assert.Equal("deny", Assert.IsType<AlexString>(decision.Argument.Value).Value);
+        AlexApplication access = Assert.IsType<AlexApplication>(decision.Function);
+        Assert.Equal("access", access.Argument.Name);
+        AlexApplication path = Assert.IsType<AlexApplication>(access.Function);
+        Assert.Equal("path", path.Argument.Name);
+        Assert.Equal("add", Assert.IsType<AlexIdentifier>(path.Function).Name);
+    }
+
+    [Fact]
     public void Nested_headers_are_nested_objects()
     {
         AlexDocument document = Bind("""

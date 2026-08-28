@@ -39,6 +39,26 @@ public sealed record ReferenceValueSyntax(
     IReadOnlyList<TextSpan> Path,
     TextSpan Span) : ValueSyntax(Span);
 
+/// <summary>A lexical name used in an expression, retained without resolving it.</summary>
+public sealed record IdentifierValueSyntax(
+    IReadOnlyList<TextSpan> Path,
+    TextSpan Span) : ValueSyntax(Span);
+
+/// <summary>One positional or named argument in an application expression.</summary>
+public sealed record ApplicationArgumentSyntax(
+    TextSpan? Name,
+    ValueSyntax Value,
+    TextSpan Span) : SyntaxNode(Span);
+
+/// <summary>
+/// A single left-associated application step. For example, <c>add path access</c> is represented as
+/// <c>((add path) access)</c>, without assigning any meaning to <c>add</c>.
+/// </summary>
+public sealed record ApplicationValueSyntax(
+    ValueSyntax Function,
+    ApplicationArgumentSyntax Argument,
+    TextSpan Span) : ValueSyntax(Span);
+
 public sealed record ObjectValueSyntax(
     IReadOnlyList<ObjectMemberSyntax> Members,
     TextSpan Span) : ValueSyntax(Span);

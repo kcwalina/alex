@@ -266,6 +266,48 @@ public sealed class AlexReference : AlexValue
     public string Name => string.Join('.', Path);
 }
 
+/// <summary>
+/// A lexical identifier in an unevaluated expression. Unlike <see cref="AlexReference"/>, it is not
+/// resolved against the document object: the eventual expression evaluator or domain adapter owns
+/// its binding.
+/// </summary>
+public sealed class AlexIdentifier : AlexValue
+{
+    public AlexIdentifier(IReadOnlyList<string> path, TextSpan span) : base(span) => Path = path;
+
+    public IReadOnlyList<string> Path { get; }
+
+    public string Name => string.Join('.', Path);
+}
+
+/// <summary>One positional or named argument retained in an application expression.</summary>
+public sealed record AlexApplicationArgument(
+    string? Name,
+    AlexValue Value,
+    TextSpan NameSpan,
+    TextSpan Span);
+
+/// <summary>
+/// One left-associated application step whose meaning has deliberately not been selected. Consumers
+/// may later bind the identifier and target-type the application as data, an operation, or another
+/// callable value.
+/// </summary>
+public sealed class AlexApplication : AlexValue
+{
+    public AlexApplication(
+        AlexValue function,
+        AlexApplicationArgument argument,
+        TextSpan span) : base(span)
+    {
+        Function = function;
+        Argument = argument;
+    }
+
+    public AlexValue Function { get; }
+
+    public AlexApplicationArgument Argument { get; }
+}
+
 /// <summary>An array, in any of the three shapes the language writes one.</summary>
 public sealed class AlexArray : AlexValue, IReadOnlyList<AlexValue>
 {

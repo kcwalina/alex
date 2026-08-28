@@ -309,7 +309,7 @@ public static class AlexParser
                 }
 
                 _lineIndex++;
-                var value = ParseInlineValue(item.Value);
+                var value = ParseListItemValue(item.Value);
                 var element = new ArrayElementSyntax(null, value, item.Span);
                 elements.Add(element);
                 start = start < 0 ? item.Span.Start : start;
@@ -499,6 +499,192 @@ public static class AlexParser
 
             AddDiagnostic("Expected null, a Boolean, number, string, reference, or empty array.", span);
             return new InvalidValueSyntax(span);
+        }
+
+        /// <summary>
+        /// A list item may be an ordinary data value or an application expression. The distinction
+        /// is entirely syntactic: an item beginning with a lexical identifier uses expression
+        /// grammar, while strings, numbers, literals, explicit references, and <c>[]</c> retain the
+        /// existing data-value grammar. No operation names are known here.
+        /// </summary>
+        private ValueSyntax ParseListItemValue(TextSpan span)
+        {
+            span = TrimHorizontal(span);
+            var text = _source.Slice(span.Start, span.Length);
+            if (text.Length == 0 || !IsIdentifierStart(text[0]) ||
+                text.SequenceEqual("null"u8) ||
+                text.SequenceEqual("true"u8) ||
+                text.SequenceEqual("false"u8))
+            {
+                return ParseInlineValue(span);
+            }
+
+            return ParseApplicationExpression(span);
+        }
+
+        /// <summary>
+        /// Parses the ungrouped, newline-delimited application form used by hyphen list items.
+        /// Application associates left to right, so each returned node represents one argument
+        /// application and keeps the tree independent of callable arity or target semantics.
+        /// </summary>
+        private ValueSyntax ParseApplicationExpression(TextSpan span)
+        {
+            var position = span.Start;
+            var end = span.End;
+            if (!TryParseIdentifierValue(ref position, end, out var function))
+            {
+                AddDiagnostic("Expected an application name.", span);
+                return new InvalidValueSyntax(span);
+            }
+
+            ValueSyntax expression = function;
+            var sawNamedArgument = false;
+            while (position < end)
+            {
+                var separator = position;
+                SkipHorizontalWhitespace(ref position, end);
+                if (position == end) break;
+                if (position == separator)
+                {
+                    AddDiagnostic("Application arguments must be separated by whitespace.",
+                        new TextSpan(position, 1));
+                }
+
+                var argumentStart = position;
+                TextSpan? name = null;
+                var probe = position;
+                if (TryReadIdentifier(ref probe, end, out var candidate))
+                {
+                    SkipHorizontalWhitespace(ref probe, end);
+                    if (probe < end && _source[probe] == (byte)'=')
+                    {
+                        name = candidate;
+                        position = probe + 1;
+                        SkipHorizontalWhitespace(ref position, end);
+                        sawNamedArgument = true;
+                    }
+                }
+
+                if (name is null && sawNamedArgument)
+                {
+                    AddDiagnostic("Positional arguments must precede named arguments.",
+                        new TextSpan(argumentStart, Math.Max(1, end - argumentStart)));
+                }
+
+                if (!TryParseApplicationPrimary(ref position, end, out var value))
+                {
+                    AddDiagnostic("Expected an application argument.",
+                        new TextSpan(Math.Min(position, end), 0));
+                    return new InvalidValueSyntax(span);
+                }
+
+                var argument = new ApplicationArgumentSyntax(
+                    name,
+                    value,
+                    TextSpan.FromBounds(argumentStart, value.Span.End));
+                expression = new ApplicationValueSyntax(
+                    expression,
+                    argument,
+                    TextSpan.FromBounds(span.Start, value.Span.End));
+            }
+
+            return expression;
+        }
+
+        private bool TryParseApplicationPrimary(
+            ref int position,
+            int end,
+            out ValueSyntax value)
+        {
+            if (position >= end)
+            {
+                value = null!;
+                return false;
+            }
+
+            var start = position;
+            if (_source[position] == (byte)'\'')
+            {
+                position++;
+                while (position < end && _source[position] != (byte)'\'') position++;
+                if (position == end)
+                {
+                    var invalid = TextSpan.FromBounds(start, end);
+                    AddDiagnostic("Unterminated single-quoted string.", invalid);
+                    value = new InvalidValueSyntax(invalid);
+                    return true;
+                }
+
+                position++;
+                value = ParseInlineValue(TextSpan.FromBounds(start, position));
+                return true;
+            }
+
+            if (_source[position] == (byte)'[' &&
+                position + 1 < end && _source[position + 1] == (byte)']')
+            {
+                position += 2;
+                value = EmptyArray(TextSpan.FromBounds(start, position));
+                return true;
+            }
+
+            if (_source[position] == (byte)'@')
+            {
+                while (position < end && !IsHorizontalWhitespace(_source[position])) position++;
+                value = ParseInlineValue(TextSpan.FromBounds(start, position));
+                return true;
+            }
+
+            if (IsIdentifierStart(_source[position]) &&
+                TryParseIdentifierValue(ref position, end, out var identifier))
+            {
+                var token = _source.Slice(identifier.Span.Start, identifier.Span.Length);
+                if (identifier.Path.Count == 1 &&
+                    (token.SequenceEqual("null"u8) ||
+                     token.SequenceEqual("true"u8) ||
+                     token.SequenceEqual("false"u8)))
+                {
+                    value = ParseInlineValue(identifier.Span);
+                    return true;
+                }
+
+                value = identifier;
+                return true;
+            }
+
+            while (position < end && !IsHorizontalWhitespace(_source[position])) position++;
+            value = ParseInlineValue(TextSpan.FromBounds(start, position));
+            return true;
+        }
+
+        private bool TryParseIdentifierValue(
+            ref int position,
+            int end,
+            out IdentifierValueSyntax value)
+        {
+            var start = position;
+            if (!TryReadIdentifier(ref position, end, out var first))
+            {
+                value = null!;
+                return false;
+            }
+
+            var path = new List<TextSpan> { first };
+            while (position < end && _source[position] == (byte)'.')
+            {
+                var dot = position++;
+                if (!TryReadIdentifier(ref position, end, out var segment))
+                {
+                    position = dot;
+                    break;
+                }
+                path.Add(segment);
+            }
+
+            value = new IdentifierValueSyntax(
+                path.ToArray(),
+                TextSpan.FromBounds(start, position));
+            return true;
         }
 
         private bool TryParseString(TextSpan span, out StringValueSyntax value)

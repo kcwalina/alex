@@ -123,6 +123,43 @@ public class SyntaxTests
     }
 
     [Fact]
+    public void List_applications_preserve_positional_and_named_arguments()
+    {
+        SyntaxTree tree = Parse("""
+            # permissions
+            - add './tests' 'write' 'deny'
+            - add path = './generated' access = 'write' decision = 'deny'
+            """);
+        NoErrors(tree);
+
+        ObjectValueSyntax root = Assert.IsType<ObjectValueSyntax>(tree.Root.Root);
+        ArrayValueSyntax permissions = Assert.IsType<ArrayValueSyntax>(
+            Assert.IsType<PropertySyntax>(root.Members[0]).Value);
+
+        ApplicationValueSyntax positionalDecision = Assert.IsType<ApplicationValueSyntax>(
+            permissions.Elements[0].Value);
+        Assert.Null(positionalDecision.Argument.Name);
+        Assert.Equal("deny", Text(tree,
+            Assert.IsType<StringValueSyntax>(positionalDecision.Argument.Value).Content));
+        ApplicationValueSyntax positionalAccess = Assert.IsType<ApplicationValueSyntax>(
+            positionalDecision.Function);
+        ApplicationValueSyntax positionalPath = Assert.IsType<ApplicationValueSyntax>(
+            positionalAccess.Function);
+        Assert.Equal("add", Text(tree,
+            Assert.IsType<IdentifierValueSyntax>(positionalPath.Function).Path[0]));
+
+        ApplicationValueSyntax namedDecision = Assert.IsType<ApplicationValueSyntax>(
+            permissions.Elements[1].Value);
+        Assert.Equal("decision", Text(tree, namedDecision.Argument.Name!.Value));
+        ApplicationValueSyntax namedAccess = Assert.IsType<ApplicationValueSyntax>(namedDecision.Function);
+        Assert.Equal("access", Text(tree, namedAccess.Argument.Name!.Value));
+        ApplicationValueSyntax namedPath = Assert.IsType<ApplicationValueSyntax>(namedAccess.Function);
+        Assert.Equal("path", Text(tree, namedPath.Argument.Name!.Value));
+        Assert.Equal("add", Text(tree,
+            Assert.IsType<IdentifierValueSyntax>(namedPath.Function).Path[0]));
+    }
+
+    [Fact]
     public void Repeated_headers_make_an_array_of_anonymous_objects()
     {
         SyntaxTree tree = Parse("""
