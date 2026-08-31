@@ -300,12 +300,18 @@ Interpolation is limited to names and member paths. It does not contain arbitrar
 Identifiers may contain hyphens:
 
 ```ebnf
-identifier         = identifier-segment, { "-", identifier-segment } ;
+identifier         = identifier-segment, { "-", identifier-tail-segment } ;
 identifier-segment = ( ASCII-LETTER | "_" ),
+                     { ASCII-LETTER | DIGIT | "_" } ;
+identifier-tail-segment = ( ASCII-LETTER | DIGIT | "_" ),
                      { ASCII-LETTER | DIGIT | "_" } ;
 ```
 
 An identifier cannot begin or end with `-` or contain `--`.
+
+Only the **first** segment must begin with a letter or underscore; a segment after a hyphen may begin
+with a digit. So `gpt-5`, `claude-3` and `o1-preview` are single identifiers, while a bare `5` remains
+a number rather than a name.
 
 `//` begins a line comment wherever the parser is reading Alex syntax. It consumes the remainder of the physical line while preserving the terminating newline.
 

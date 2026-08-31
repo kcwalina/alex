@@ -1177,7 +1177,16 @@ public static class AlexParser
 
             while (position < end && source[position] == (byte)'-')
             {
-                if (position + 1 >= end || !IsIdentifierStart(source[position + 1]))
+                // A segment after a hyphen may begin with a digit, so `gpt-5` and `claude-3` are one
+                // identifier. Only the FIRST segment must start with a letter or underscore — an
+                // identifier still cannot begin with a digit, which is what keeps `5` a number.
+                //
+                // This used to require IsIdentifierStart here, and the failure it produced was
+                // silent rather than loud: `## gpt-5` stopped being a header at all, so the whole
+                // scope beneath it was read as prose and every property in it was reported as
+                // "part of the text above it". Model names are the obvious casualty — gpt-4o,
+                // claude-3, o1-preview.
+                if (position + 1 >= end || !IsIdentifierPart(source[position + 1]))
                 {
                     break;
                 }
