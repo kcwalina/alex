@@ -1,3 +1,9 @@
 .vscode/**
 *.vsix
 node_modules/**
+test/**
+server/*.cs
+server/*.csproj
+server/obj/**
+server/bin/Debug/**
+server/bin/Release/**

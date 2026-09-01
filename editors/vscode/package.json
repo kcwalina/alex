@@ -2,7 +2,7 @@
   "name": "alex-language",
   "displayName": "Alex Language",
   "description": "Syntax highlighting and editor support for the Alex data-modeling language.",
-  "version": "0.1.4",
+  "version": "0.2.1",
   "publisher": "via-mochi",
   "license": "MIT",
   "repository": {
@@ -12,6 +12,14 @@
   },
   "engines": {
     "vscode": "^1.90.0"
+  },
+  "main": "./extension.js",
+  "activationEvents": [
+    "onLanguage:alex"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "vscode:prepublish": "dotnet publish server/Alex.Colorizer.csproj -c Release -o server/bin"
   },
   "categories": [
     "Programming Languages"
@@ -40,6 +48,32 @@
         "language": "alex",
         "scopeName": "source.alex",
         "path": "./syntaxes/alex.tmLanguage.json"
+      }
+    ],
+    "semanticTokenTypes": [
+      {
+        "id": "alexHeaderMarker",
+        "superType": "keyword",
+        "description": "An Alex hash header marker."
+      },
+      {
+        "id": "alexHeaderName",
+        "superType": "property",
+        "description": "An Alex hash header name."
+      },
+      {
+        "id": "alexPunctuation",
+        "description": "Structural Alex punctuation."
+      }
+    ],
+    "semanticTokenScopes": [
+      {
+        "language": "alex",
+        "scopes": {
+          "alexHeaderMarker": ["markup.heading.alex"],
+          "alexHeaderName": ["markup.heading.alex"],
+          "alexPunctuation": ["punctuation.alex"]
+        }
       }
     ]
   }
